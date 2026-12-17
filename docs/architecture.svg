@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title description">
+  <title id="title">Agent Trajectory Evaluation Harness architecture</title>
+  <desc id="description">Shopping-agent runs and a local research demo create trajectories that are evaluated by rules and optionally an LLM judge. Benchmark annotations are evaluated separately.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,4 L0,8 z" fill="#526581"/>
+    </marker>
+    <style>
+      .bg { fill: #f7f9fc; }
+      .node { fill: #ffffff; stroke: #36527a; stroke-width: 2; rx: 15; }
+      .accent { fill: #e8f1ff; stroke: #36527a; stroke-width: 2; rx: 15; }
+      .human { fill: #fff5df; stroke: #98712a; stroke-width: 2; rx: 15; }
+      .line { fill: none; stroke: #526581; stroke-width: 2.5; marker-end: url(#arrow); }
+      .title { font: 700 27px Arial, sans-serif; fill: #17263c; }
+      .label { font: 700 18px Arial, sans-serif; fill: #17263c; text-anchor: middle; }
+      .small { font: 15px Arial, sans-serif; fill: #34445d; text-anchor: middle; }
+      .caption { font: 700 15px Arial, sans-serif; fill: #526581; }
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="650"/>
+  <text class="title" x="40" y="48">Agent Trajectory Evaluation Harness</text>
+
+  <rect class="node" x="35" y="100" width="180" height="82"/>
+  <text class="label" x="125" y="135">User task</text>
+  <text class="small" x="125" y="160">request and constraints</text>
+
+  <rect class="accent" x="280" y="100" width="205" height="82"/>
+  <text class="label" x="382" y="135">Shopping agent</text>
+  <text class="small" x="382" y="160">LangGraph + mock store</text>
+
+  <rect class="node" x="555" y="100" width="205" height="82"/>
+  <text class="label" x="657" y="135">Trajectory logger</text>
+  <text class="small" x="657" y="160">ordered calls and results</text>
+
+  <rect class="accent" x="830" y="100" width="320" height="82"/>
+  <text class="label" x="990" y="135">Run and trajectory records</text>
+  <text class="small" x="990" y="160">arguments, outcomes, timing</text>
+
+  <path class="line" d="M215 141 H272"/>
+  <path class="line" d="M485 141 H547"/>
+  <path class="line" d="M760 141 H822"/>
+
+  <rect class="node" x="350" y="255" width="280" height="100"/>
+  <text class="label" x="490" y="292">Rule-based evaluator</text>
+  <text class="small" x="490" y="320">six behavior dimensions</text>
+  <text class="small" x="490" y="341">unavailable evidence stays null</text>
+
+  <rect class="accent" x="760" y="255" width="285" height="100"/>
+  <text class="label" x="902" y="292">Optional live LLM judge</text>
+  <text class="small" x="902" y="320">structured findings and labels</text>
+  <text class="small" x="902" y="341">requires Groq credentials</text>
+
+  <path class="line" d="M930 182 V220 H490 V247"/>
+  <path class="line" d="M1030 182 V247"/>
+
+  <rect class="accent" x="495" y="425" width="400" height="88"/>
+  <text class="label" x="695" y="461">JSON reports and comparison</text>
+  <text class="small" x="695" y="489">scores, issues, timings, agreements</text>
+  <path class="line" d="M490 355 V417"/>
+  <path class="line" d="M902 355 V390 H695 V417"/>
+
+  <rect class="human" x="35" y="425" width="300" height="88"/>
+  <text class="label" x="185" y="461">Synthetic benchmark</text>
+  <text class="small" x="185" y="489">30 examples; human labels are separate</text>
+  <path class="line" d="M335 469 H487"/>
+
+  <rect class="human" x="930" y="425" width="235" height="88"/>
+  <text class="label" x="1047" y="461">Human annotations</text>
+  <text class="small" x="1047" y="489">currently none supplied</text>
+  <path class="line" d="M930 469 H903"/>
+
+  <rect class="node" x="300" y="555" width="600" height="65"/>
+  <text class="label" x="600" y="583">Local document-research demo</text>
+  <text class="small" x="600" y="606">uses the shared evaluator through a separate tool registry; no network calls</text>
+  <path class="line" d="M600 553 V521"/>
+</svg>

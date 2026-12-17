@@ -10,31 +10,38 @@ Given a task and the agent's ordered tool calls, the harness stores the inputs a
 
 | Dimension | What the current evaluator checks |
 |---|---|
-| Tool selection | Whether each selected tool is registered for the environment. |
-| Argument correctness | Known argument types, ranges, selected shopping constraints, and some observed product references. |
-| Execution order | Declared dependencies when the trajectory contains enough evidence—for example, a recorded successful cart addition before checkout. |
-| Tool effectiveness | Whether results show useful progress, such as products found or a successful state change. |
-| Redundancy | Immediate identical repeats after a useful result, with repeat policies configurable by environment. |
-| Error recovery | Whether later calls show recovery or progress after an observed failure. |
+| Tool selection | Were the tool names supported by this environment? This rule checks registration; it does not fully judge whether a tool was the best choice for the request. |
+| Argument correctness | Were arguments the right type and range, and did they preserve constraints the current rules recognize? |
+| Execution order | Did required earlier actions happen first? For shopping, the evaluator checks for a successful recorded cart addition before checkout. |
+| Tool effectiveness | Did a result show useful progress, such as products found or an action succeeding? |
+| Redundancy | Did the agent immediately repeat the same call after it already got a useful result? Failed retries and allowed state changes are treated differently. |
+| Error recovery | After an observed failure, did the agent adapt or make later progress? Without an observable failure, this score is unavailable. |
 
 Scores are in the range `0.0`–`1.0`. A dimension is `null` when the trajectory does not provide enough evidence. The overall score is a configurable weighted mean over available dimensions with positive weights; unavailable dimensions are omitted. Defaults use equal weights.
 
 The evaluator also supports comparing multiple trajectories for the same task. The comparison can include quality, execution time, task-success flags, and contextual redundancy. Raw tool-call count is reported as context; a longer trajectory is not automatically penalized.
 
+## Evaluations and metrics
+
+The project has several kinds of evaluation. They answer different questions; do not treat them all as a single accuracy score.
+
+| Evaluation | Simple meaning | Important interpretation |
+|---|---|---|
+| Run and tool-call metrics | Did the agent graph return? How many tool calls were recorded, how long did the run take, and how many callbacks raised errors? | A returned graph does not prove the user's request was satisfied. Callback success is not the same as a successful business action. |
+| Tool efficiency metric | What share of recorded calls ended without a callback exception? | With zero tool calls, the legacy metric uses the graph's returned status. A tool can return `success: false` and still have a successful callback. |
+| Six trajectory-quality dimensions | Were tools supported, arguments valid under known rules, dependencies respected, results useful, repeats justified, and errors handled with progress? | These are deterministic rules based on observed evidence, not a complete understanding of the conversation. |
+| Overall trajectory score | What is the weighted average of dimensions that could be evaluated? | Missing dimensions are omitted, not silently treated as zero. The default weights are equal. |
+| Trajectory comparison | Which of multiple runs for one task scores better across configured quality, time, task-success, and redundancy components? | Weights are configurable; unavailable components are omitted. Call count alone is not a penalty. |
+| Optional LLM-as-a-Judge | What contextual findings, dimension labels, and 1–5 quality rating does the Groq model return for a run? | It is an additional model judgment, not ground truth or human validation. It requires a live provider call. |
+| Synthetic benchmark against human labels | How often do rule predictions match reviewer labels? | Reports accuracy, precision, recall, F1, confusion counts, and rating error only for comparable labeled cases. There are currently no labels, so these results are unavailable. |
+| Rule-versus-LLM comparison | How often do deterministic rules and the live judge agree where both have evidence? | Agreement is not human accuracy. The categorical comparison uses a 0.75 rule-score threshold. |
+| Cross-environment demo | Can the same evaluator and registry-based rules score a trajectory from the local document-research tools? | This is a fixed scripted example, not a second autonomous agent or proof of broad generalization. |
+
+In the real-run summary, `tool_failure_rate` counts callback records marked `failure`. It does not count business-level failures returned inside a normal tool result. Read the result and the dimension explanations alongside the summary.
+
 ## Architecture
 
-```mermaid
-flowchart LR
-    A[Task] --> B[LangGraph shopping agent]
-    B --> C[TrajectoryLogger callbacks]
-    C --> D[RunResult and ordered tool records]
-    D --> E[Rule-based dimensions]
-    D --> F[Optional structured Groq judge]
-    E --> G[JSON reports and trajectory comparison]
-    F --> G
-    H[Synthetic benchmark plus reviewer labels] --> I[Agreement metrics]
-    J[Document research demo] --> K[Shared evaluator via tool registry]
-```
+![Architecture diagram showing agent runs, trajectory recording, rule evaluation, optional LLM judging, benchmark annotations, and report generation](docs/architecture.svg)
 
 Key areas of the codebase:
 
@@ -85,7 +92,7 @@ The package and development dependencies are declared in `pyproject.toml`. Runti
 From the repository root:
 
 ```powershell
-..venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 Or on macOS/Linux:

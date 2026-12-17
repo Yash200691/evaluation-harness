@@ -1,6 +1,16 @@
 from unittest.mock import MagicMock, patch
 
-from agent.llm_client import LLMClient
+from src.agent_eval.agent.llm_client import LLMClient
+
+
+def test_shopping_agent_factory_accepts_injected_client_without_provider_configuration():
+    from src.agent_eval.agent.shopping_agent import create_shopping_agent
+
+    fake_llm = MagicMock()
+    agent = create_shopping_agent(llm=fake_llm)
+
+    assert agent is not None
+    fake_llm.bind_tools.assert_called_once()
 
 
 def test_generate_text_response(monkeypatch):
@@ -8,7 +18,7 @@ def test_generate_text_response(monkeypatch):
     monkeypatch.setenv("MODEL_NAME_A", "test-model")
 
     # Replace the real Groq client with a mock
-    with patch("agent.llm_client.Groq") as mock_groq:
+    with patch("src.agent_eval.agent.llm_client.Groq") as mock_groq:
         # Create the fake assistant message
         expected_message = MagicMock()
         expected_message.content = "I found three laptops."
@@ -49,7 +59,7 @@ def test_generate_tool_call(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "fake-api-key")
     monkeypatch.setenv("MODEL_NAME_A", "test-model")
 
-    with patch("agent.llm_client.Groq") as mock_groq:
+    with patch("src.agent_eval.agent.llm_client.Groq") as mock_groq:
         # Simulate a tool call from the LLM
         tool_call = MagicMock()
         tool_call.id = "call_123"

@@ -1,12 +1,22 @@
-# Environment and secrets
+# Local environment files and credentials
 .env
 .env.*
 !.env.example
+secrets/
+credentials.json
+service-account*.json
+*.pem
+*.p12
+*.key
+
+# Python virtual environments and local interpreter state
 .venv/
 venv/
 env/
+ENV/
+.python-version.local
 
-# Python bytecode and caches
+# Python bytecode, caches, and test artifacts
 __pycache__/
 *.py[cod]
 *$py.class
@@ -14,35 +24,46 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .pytype/
-
-# Test and coverage output
+.hypothesis/
+.tox/
+.nox/
 .coverage
 .coverage.*
 coverage.xml
 htmlcov/
 pytestdebug.log
 
-# Packaging and build output
+# Build and package outputs
 build/
 dist/
 *.egg-info/
 pip-wheel-metadata/
 *.egg
 
-# Generated evaluation reports
+# Generated experiment outputs (keep data/tasks and benchmark fixtures)
 reports/
+data/executions/
 
-# Logs and local runtime state
+# Logs, temporary files, and local runtime state
 *.log
 *.pid
 *.seed
+*.tmp
+*.bak
+*.swp
+*.swo
 
-# IDE and editor files
+# IDE and editor state
 .idea/
 .vscode/
 *.code-workspace
+.fleet/
 
-# Operating-system files
+# Operating-system metadata
 .DS_Store
 Thumbs.db
 Desktop.ini
+._*
+
+# Notebook checkpoints
+.ipynb_checkpoints/

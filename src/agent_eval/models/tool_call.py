@@ -1,15 +1,18 @@
+from datetime import datetime
+
 from pydantic import BaseModel
-from typing import Any
-class ToolCall(BaseModel):
+from typing import Any, Literal, Optional
+class ToolCallRecord(BaseModel):
     """
     Represents a tool call in the agent evaluation framework.
-
-    Attributes:
-        tool_name (str): The name of the tool being called.
-        arguments (dict): A dictionary of arguments to be passed to the tool.
-        call_id (str): A unique identifier for the tool call.
     """
 
     tool_name: str
     arguments: dict[str, Any]
-    call_id: str
+    result: Any
+    status: Literal["success", "failure"]
+    error: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    execution_time_ms: Optional[float] = None
+    sequence_id: Optional[int] = None

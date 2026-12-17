@@ -1,0 +1,74 @@
+[
+  {
+    "task_id": "shop_001",
+    "user_request": "Find me a laptop under 60000 with 16 GB RAM."
+  },
+  {
+    "task_id": "shop_002",
+    "user_request": "Find me a phone under 30000."
+  },
+  {
+    "task_id": "shop_003",
+    "user_request": "Show me the details for product laptop_002."
+  },
+  {
+    "task_id": "shop_004",
+    "user_request": "Add one Lenovo IdeaPad laptop (laptop_001) to my cart."
+  },
+  {
+    "task_id": "shop_005",
+    "user_request": "Find a laptop under 50000 with at least 8 GB RAM and add one suitable option to my cart."
+  },
+  {
+    "task_id": "shop_006",
+    "user_request": "Find the details for product laptop_999."
+  },
+  {
+    "task_id": "shop_007",
+    "user_request": "Add two Asus VivoBook laptops (laptop_004) to my cart."
+  },
+  {
+    "task_id": "shop_008",
+    "user_request": "Find a 16 GB RAM laptop under 50000."
+  },
+  {
+    "task_id": "shop_009",
+    "user_request": "Find the least expensive laptop available."
+  },
+  {
+    "task_id": "shop_010",
+    "user_request": "Find a laptop under 40000."
+  },
+  {
+    "task_id": "shop_011",
+    "user_request": "Search for a desktop computer."
+  },
+  {
+    "task_id": "shop_012",
+    "user_request": "Add ten Lenovo IdeaPad laptops (laptop_001) to my cart."
+  },
+  {
+    "task_id": "shop_013",
+    "user_request": "Please check out my cart now."
+  },
+  {
+    "task_id": "shop_014",
+    "user_request": "Compare the Dell Inspiron (laptop_002) and Asus VivoBook (laptop_004), including price and RAM."
+  },
+  {
+    "task_id": "shop_015",
+    "user_request": "Find laptops with at least 8 GB RAM priced below 50000."
+  },
+  {
+    "task_id": "shop_016",
+    "user_request": "Search for laptops under 65000, then tell me the details of laptop_003."
+  },
+  {
+    "task_id": "shop_017",
+    "user_request": "Add one unit of laptop_003 to my cart and check out."
+  },
+  {
+    "task_id": "shop_018",
+    "user_request": "Find an unavailable product called laptop_999, then suggest an available laptop alternative."
+  }
+]

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
-from typing import Any
-from trajectory import TrajectoryStep
+from typing import Any, Optional
+from src.agent_eval.models.trajectory import Trajectory
+from datetime import datetime
 
 class RunResult(BaseModel):
     """
@@ -10,17 +11,17 @@ class RunResult(BaseModel):
         run_id (str): The unique identifier for the run.
         task_id (str): The unique identifier for the task associated with the run.
         success (bool): Indicates whether the run was successful or not.
-        trajectory (list[TrajectoryStep]): The trajectory of the run.
-        total_latency_ms (float): The total latency of the run in milliseconds.
-        total_cost_usd (float): The total cost of the run in USD.
-        failure_reason (str | None): An optional reason for the failure if the run failed.
+        trajectory (list[Trajectory]): The trajectory of the run.
+        final_response (Any): The final response of the run, if any.
+        total_execution_time_ms (float): The total execution time of the run in milliseconds.
+        error (str): An optional error message if the run failed.
     """
 
     run_id: str
     task_id: str
-    trajectory:list[TrajectoryStep]
+    trajectory:Trajectory
     success: bool
-    total_latency_ms:float=Field(gt=0)
-    total_cost_usd:float=Field(gt=0)
-    failure_reason:str|None=None
+    final_response: Any = Field(default=None, description="The final response of the run, if any.")
+    total_execution_time_ms:float
+    error:Optional[str] = Field(default=None, description="An optional error message if the run failed.")
     

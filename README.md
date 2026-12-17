@@ -1,125 +1,200 @@
 # Agent Trajectory Evaluation Harness
 
-A Python harness for recording agent tool use, evaluating observable trajectory quality, comparing methods, and saving JSON reports. It currently includes a LangGraph shopping agent and a simulated document-research environment. The evaluator does not require an LLM; a live Groq judge is optional.
+A Python framework for recording tool-using agent runs and evaluating the behavior visible in their trajectories. It includes a LangGraph shopping agent, deterministic evaluation rules, an optional Groq LLM judge, benchmark/reporting tools, and a second simulated document-research environment.
 
-## Current implementation
+> **Scope:** The harness evaluates recorded actions and results. A high trajectory score does not prove the agent fulfilled the user's request. Human-labeled accuracy is unavailable until reviewers add annotations.
 
-- Ordered tool-call recording with arguments, results, status, timestamps, sequence IDs, and run metadata.
-- Six deterministic dimensions: tool selection, argument correctness, execution order, tool effectiveness, redundancy, and error recovery.
-- Missing evidence remains `null`; overall scores average available dimensions using configurable weights.
-- Context-aware redundancy rules distinguish an immediate repeated useful read from failed retries and state-changing cart operations.
-- Trajectory comparison supports configurable weights and does not penalize raw call count by itself.
-- Optional structured LLM judging with findings, per-dimension labels, and an overall rating.
-- JSON run reports, synthetic benchmark reports, saved real-agent experiment runs, and rule-versus-judge comparison.
-- Environment-specific declarative tool registry, used by both the shopping tools and the local document-research tools.
+## What it does
 
-## Setup
+Given a task and the agent's ordered tool calls, the harness stores the inputs and observed outputs, then evaluates the run along six dimensions:
 
-Use the existing virtual environment from the project root:
+| Dimension | What the current evaluator checks |
+|---|---|
+| Tool selection | Whether each selected tool is registered for the environment. |
+| Argument correctness | Known argument types, ranges, selected shopping constraints, and some observed product references. |
+| Execution order | Declared dependencies when the trajectory contains enough evidence—for example, a recorded successful cart addition before checkout. |
+| Tool effectiveness | Whether results show useful progress, such as products found or a successful state change. |
+| Redundancy | Immediate identical repeats after a useful result, with repeat policies configurable by environment. |
+| Error recovery | Whether later calls show recovery or progress after an observed failure. |
+
+Scores are in the range `0.0`–`1.0`. A dimension is `null` when the trajectory does not provide enough evidence. The overall score is a configurable weighted mean over available dimensions with positive weights; unavailable dimensions are omitted. Defaults use equal weights.
+
+The evaluator also supports comparing multiple trajectories for the same task. The comparison can include quality, execution time, task-success flags, and contextual redundancy. Raw tool-call count is reported as context; a longer trajectory is not automatically penalized.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Task] --> B[LangGraph shopping agent]
+    B --> C[TrajectoryLogger callbacks]
+    C --> D[RunResult and ordered tool records]
+    D --> E[Rule-based dimensions]
+    D --> F[Optional structured Groq judge]
+    E --> G[JSON reports and trajectory comparison]
+    F --> G
+    H[Synthetic benchmark plus reviewer labels] --> I[Agreement metrics]
+    J[Document research demo] --> K[Shared evaluator via tool registry]
+```
+
+Key areas of the codebase:
+
+| Path | Responsibility |
+|---|---|
+| `src/agent_eval/agent/` | Shopping-agent graph, tool definitions, and Groq client setup. |
+| `src/agent_eval/logger/` | Thread-safe callback logger and invocation-order sequence IDs. |
+| `src/agent_eval/models/` | Run, trajectory, tool-call, and evaluation result models. |
+| `src/agent_eval/evaluation/` | Six rule evaluators, tool registry, comparison, LLM judge, and JSON report builder. |
+| `src/agent_eval/benchmarking/` | Synthetic/real trajectory loading, annotation schemas, and evaluator-versus-human metrics. |
+| `src/agent_eval/experiments/` | Multi-task shopping runs and rule-versus-judge analysis. |
+| `src/agent_eval/environment/research_environment.py` | Deterministic local document tools and their registry. |
+| `tests/` | Unit tests using mocked judge responses; tests do not make external API calls. |
+| `benchmarks/data/` | 30 constructed synthetic trajectories. |
+| `benchmarks/annotations/` | Separate reviewer annotation file, currently empty. |
+| `data/tasks/` | Reusable 18-task shopping-agent experiment input. |
+
+## Requirements and installation
+
+- Python 3.11 or newer.
+- A Groq API key is **not** required to run unit tests, the synthetic benchmark, or the local research demo.
+- A Groq API key is required to run the shopping agent. The live judge also uses Groq.
+
+### Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+git clone https://github.com/Yash200691/evaluation-harness.git
+cd evaluation-harness
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-The test suite uses mocked LLM responses and makes no external API requests.
+### macOS or Linux
 
-## Run the sample shopping task
+```bash
+git clone https://github.com/Yash200691/evaluation-harness.git
+cd evaluation-harness
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e '.[dev]'
+```
 
-Rule-only run:
+The package and development dependencies are declared in `pyproject.toml`. Runtime libraries are pinned to the versions used for the recorded validation run; pytest is installed by the optional `dev` extra.
+
+## Run the tests
+
+From the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.main --report reports\trajectory-report.json
+..venv\Scripts\python.exe -m pytest -q
 ```
 
-To add a live Groq judgment, set `GROQ_API_KEY` and optionally `MODEL_NAME_A` in `.env`, then run:
+Or on macOS/Linux:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+The recorded validation result was **64 passed**. Unit tests mock LLM responses, so they do not spend API credits. Tests cover trajectory ordering and callbacks, all six evaluation dimensions, justified and unnecessary repeats, recovery behavior, missing evidence, comparison weights, benchmark metrics, report saving, and judge success/error responses.
+
+## Run without an API key
+
+### Synthetic benchmark
+
+```bash
+python -m src.agent_eval.benchmarking.cli --report reports/benchmark-report.json
+```
+
+This evaluates the 30 constructed cases and writes a JSON report. Since the human annotation file is currently empty, human agreement metrics remain `null`.
+
+### Document-research demo
+
+```bash
+python -m src.agent_eval.environment.research_demo
+```
+
+This runs a fixed four-step search/read/extract/summarize path over an in-memory document set. It makes no network or LLM calls and writes `reports/research-demo-report.json` by default. It demonstrates the shared evaluator and generic tool registry; it is not an autonomous research agent.
+
+## Run the shopping agent
+
+The agent calls Groq to decide what to do, even when the separate LLM judge is disabled. Create a local `.env` file from the example and set your key:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.main --llm-judge --report reports\trajectory-report.json
+Copy-Item .env.example .env
 ```
 
-The judge result is kept separate from deterministic scores. Live calls can incur provider latency or cost; unit tests do not make them.
+Set `GROQ_API_KEY` in `.env`. `MODEL_NAME_A` is optional; the current default is `openai/gpt-oss-120b`.
 
-## Evaluation semantics
+Run one shopping task with deterministic rules only:
 
-Each dimension is normalized to 0–1 when observable and `null` when evidence is insufficient. The overall trajectory score is a weighted mean over available, positively weighted dimensions. Defaults assign equal weight. For example:
-
-```python
-from src.agent_eval.evaluation.trajectory_evaluator import TrajectoryEvaluator
-
-evaluator = TrajectoryEvaluator(dimension_weights={
-    "tool_selection": 1.0,
-    "argument_correctness": 2.0,
-    "execution_order": 1.0,
-    "tool_effectiveness": 1.0,
-    "redundancy": 0.5,
-    "error_recovery": 1.0,
-})
+```bash
+python -m src.agent_eval.main --report reports/trajectory-report.json
 ```
 
-Tool selection checks whether a tool is registered for the environment. Argument correctness checks recorded arguments and known constraints. Execution order checks declared dependencies when the trajectory provides evidence; for example, a checkout with no cart history has indeterminate order. Tool effectiveness reads structured results, including serialized LangChain `ToolMessage` content. Redundancy only penalizes an immediate identical repeat after a useful result unless a registry declares repeated use allowed. Error recovery requires observable failures and later progress.
+Run the same task and make an additional live judge request:
 
-The rule score measures the behavior represented in the trajectory. It does not independently prove the user's semantic goal was achieved. Run execution success means the graph returned successfully, not that the final answer satisfied the request.
-
-## Tool registry and second environment
-
-`src/agent_eval/evaluation/tool_registry.py` describes tool schemas, dependencies, useful result paths, and repeat policies. The original shopping evaluator keeps its domain-specific request checks. Pass another registry to the same evaluator to apply generic schema and dependency checks:
-
-```python
-from src.agent_eval.environment.research_environment import RESEARCH_TOOL_REGISTRY
-from src.agent_eval.evaluation.trajectory_evaluator import TrajectoryEvaluator
-
-evaluator = TrajectoryEvaluator(registry=RESEARCH_TOOL_REGISTRY)
+```bash
+python -m src.agent_eval.main --llm-judge --report reports/trajectory-report.json
 ```
 
-Run the deterministic, in-memory document research demo (no network access):
+The report keeps deterministic rule scores and LLM findings as separate fields. The judge receives the request, tool calls/results, final response, and run-success flag. Do not send sensitive task or tool data unless sharing it with the configured Groq service is appropriate.
 
-```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.environment.research_demo
+## Run the 18-task experiment
+
+Run shopping-agent tasks and save each trajectory plus aggregate reports:
+
+```bash
+python -m src.agent_eval.experiments.real_runs
 ```
 
-It saves a four-call search/read/extract/summarize trajectory and its evaluation to `reports/research-demo-report.json` by default.
+Add one live judge request per run:
 
-## Real shopping-agent experiment
-
-The task set contains 18 shopping requests. Run the agent without a judge:
-
-```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.experiments.real_runs
+```bash
+python -m src.agent_eval.experiments.real_runs --llm-judge
 ```
 
-Run with one live judge request per trajectory:
+The default tasks are in `data/tasks/real_agent_tasks.json`. The runner resets the mock store between sequential tasks. Options:
 
-```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.experiments.real_runs --llm-judge
+```text
+--tasks PATH          Task JSON file
+--limit N             Run only the first N tasks
+--execution-dir PATH  Raw per-run execution records (default: data/executions)
+--report-dir PATH     Per-run and aggregate JSON reports (default: reports/real_agent_evaluations)
+--llm-judge           Enable live judge calls
 ```
 
-Options include `--limit N`, `--tasks path.json`, `--execution-dir path`, and `--report-dir path`. The runner resets the mock store between tasks. Each raw run is saved to `data/executions/`; individual reports and aggregate summary/comparison reports go to `reports/real_agent_evaluations/`.
+The previous recorded experiment returned from all **18/18 graph runs** and received structured responses from **18/18 judge calls**, with no recorded judge errors. Those counts mean the agent graph and judge returned; they do not mean all tasks were completed correctly. The experiment uses a mock store rather than a real retailer.
 
-To recompute deterministic results after changing evaluator rules, without new agent or API calls:
+Raw executions are ignored by Git because they may contain user requests, tool outputs, and provider responses. Re-run the experiment to produce local records. If saved records exist, deterministic metrics can be recomputed without new model calls:
 
-```powershell
-.\.venv\Scripts\python.exe -m src.agent_eval.experiments.reanalyze_saved
+```bash
+python -m src.agent_eval.experiments.reanalyze_saved
 ```
 
-This command updates the saved rule evaluations and aggregate reports using already recorded runs and judge outputs.
+## Human annotations and benchmark interpretation
 
-## Benchmark and method comparison
+The benchmark contains 30 **synthetic** examples. Their scenario categories describe how examples were constructed; they are not ground truth. `benchmarks/annotations/human_annotations.json` is an empty JSON array by design.
 
-The 30-case benchmark is synthetic and checks rule behavior on constructed examples. Human annotations are currently empty, so accuracy, precision, recall, F1, and human rating error remain unavailable. Synthetic scenario categories are not labels. Follow the annotation schema and interpretation in [`benchmarks/README.md`](benchmarks/README.md).
+To measure evaluator agreement with human judgments:
 
-The real-run method report compares rule labels with live LLM labels, not with human truth. It uses a documented rule-score threshold of 0.75. Agreement rates can be sparse when a dimension has no observable evidence, and LLM judgments can vary between calls. Token usage and monetary cost are not reported because the current structured response does not expose usage metadata.
+1. Review a trajectory in `benchmarks/data/trajectories.jsonl` and read its task and ordered tool calls/results.
+2. Add a label object using the schema and allowed values in [`benchmarks/README.md`](benchmarks/README.md). Use `unclear` when evidence is insufficient and `not_applicable` for recovery when no failure occurred.
+3. Have reviewers label cases independently, then resolve disagreement separately. The current metric code compares one annotation row per trajectory; it does not calculate inter-reviewer agreement.
+4. Run the benchmark command again and inspect `compared_count`, skipped counts, accuracy, precision, recall, F1, and rating error.
 
-## Phase 14–18 validation snapshot
+Until labels are added, the report has **zero human-labeled pairs**, so human accuracy is unavailable. Rule-versus-LLM agreement is not human accuracy either. See [`benchmarks/phase14_error_analysis.md`](benchmarks/phase14_error_analysis.md) for the current findings and cautions.
 
-The completed local experiment ran 18 actual shopping-agent tasks and 18 live judge requests. All 18 graph runs returned; all 18 judge responses contained the six dimension labels, and none raised a recorded judge error. The persisted summary is [`reports/real_agent_evaluations/summary.json`](reports/real_agent_evaluations/summary.json); rule-versus-judge findings are in [`reports/real_agent_evaluations/method-comparison.json`](reports/real_agent_evaluations/method-comparison.json). The reported mean rule score is an evaluator output, not a semantic task-completion rate. The report lists actual invocation/tool issues and metric availability.
+The benchmark maps dimension scores to positive/negative labels using a `0.75` threshold. Overall rule scores map to the human 1–5 quality scale as `1 + 4 × score`; MAE is reported for paired ratings. These are chosen comparison conventions, not calibrated measures of human perception.
 
-The final suite was run with the existing `.venv` and passed. Unit tests mock the judge; the 18 calls above are a separately requested live experiment.
+## Reports and Git behavior
 
-## Known limitations and next work
+All generated report files go under `reports/`, and raw live-run records go under `data/executions/`. Both directories are ignored by `.gitignore` so local output and potentially sensitive request data are not published by accident. The commands above create these directories as needed. Keep the source benchmark, annotation template, and task definitions under version control; review any real annotations before publishing them.
 
-- Recruit reviewers and annotate benchmark trajectories before claiming evaluator accuracy or tuning thresholds against human agreement.
-- Broaden constraint extraction and reference validation beyond the current shopping heuristics; keep ambiguous cases unavailable instead of guessing.
-- Improve execution outcome/status consistency between tool callback failures and tool-returned `{success: false}` values.
-- Judge-to-rule agreement is not validation of either method. Add human-labeled cases before selecting a preferred judge or calibrating score mappings.
-- Track provider usage metadata if cost and token analysis is needed.
-- The research environment is a small deterministic local example, not a production document retrieval system or an autonomous research agent.
+## Known limitations
+
+- Rule heuristics cover only observable evidence and a subset of shopping constraints; they are not a general semantic evaluator.
+- Tool callback status indicates whether execution raised an exception. A tool can return a business-level failure without the callback being marked failed.
+- The graph's returned status is not an independent task-completion judgment.
+- LLM judgments can vary and are not ground truth; token usage and monetary cost are not currently captured.
+- There are no human labels yet, so no human-verified evaluator accuracy claim is supported.
+- The second environment is deterministic and scripted; it demonstrates registry reuse, not broad cross-domain performance.
+- The repository currently has no `LICENSE` file. Add a license before inviting reuse or contributions under specific terms.
